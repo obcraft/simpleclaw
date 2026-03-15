@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "fallback": {
+    "emoji": "🔧",
+    "detailKeys": ["path", "file", "command", "query", "url"]
+  },
+  "tools": {
+    "read": {
+      "emoji": "📖",
+      "title": "Read",
+      "detailKeys": ["path", "file"]
+    },
+    "write": {
+      "emoji": "📝",
+      "title": "Write",
+      "detailKeys": ["path", "file"]
+    },
+    "edit": {
+      "emoji": "✏️",
+      "title": "Edit",
+      "detailKeys": ["path", "file"]
+    },
+    "bash": {
+      "emoji": "💻",
+      "title": "Bash",
+      "detailKeys": ["command"]
+    },
+    "glob": {
+      "emoji": "🔍",
+      "title": "Glob",
+      "detailKeys": ["pattern", "path"]
+    },
+    "grep": {
+      "emoji": "🔎",
+      "title": "Grep",
+      "detailKeys": ["pattern", "path"]
+    },
+    "list": {
+      "emoji": "📂",
+      "title": "List",
+      "detailKeys": ["path"]
+    },
+    "think": {
+      "emoji": "💭",
+      "title": "Think",
+      "detailKeys": []
+    }
+  }
+}
