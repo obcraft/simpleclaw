@@ -624,11 +624,12 @@ export function loadOpenClawPlugins(options: PluginLoadOptions = {}): PluginRegi
     if (jitiLoader) {
       return jitiLoader;
     }
-    const pluginSdkAlias = resolvePluginSdkAlias();
-    const aliasMap = {
-      ...(pluginSdkAlias ? { "openclaw/plugin-sdk": pluginSdkAlias } : {}),
-      ...resolvePluginSdkScopedAliasMap(),
-    };
+    const scopedAliases = resolvePluginSdkScopedAliasMap();
+    // Only use scoped aliases (openclaw/plugin-sdk/core, etc.) — NOT the root
+    // alias (openclaw/plugin-sdk → root-alias.cjs).  jiti's prefix-based alias
+    // matching treats the root alias as a directory prefix and appends subpath
+    // segments to it, which fails because root-alias.cjs is a file.
+    const aliasMap = { ...scopedAliases };
     jitiLoader = createJiti(import.meta.url, {
       interopDefault: true,
       extensions: [".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx", ".js", ".mjs", ".cjs", ".json"],

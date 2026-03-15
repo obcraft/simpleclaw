@@ -108,6 +108,7 @@ export type ChatProps = {
   onSplitRatioChange?: (ratio: number) => void;
   onChatScroll?: (event: Event) => void;
   basePath?: string;
+  onSaveApiKey?: (provider: string, apiKey: string) => Promise<boolean>;
 };
 
 const COMPACTION_TOAST_DURATION_MS = 5000;
@@ -564,6 +565,140 @@ const WELCOME_SUGGESTIONS = [
   "Check system health",
 ];
 
+type ApiKeySetupState = {
+  provider: string;
+  apiKey: string;
+  saving: boolean;
+  saved: boolean;
+  error: string | null;
+};
+
+const apiKeySetup: ApiKeySetupState = {
+  provider: "anthropic",
+  apiKey: "",
+  saving: false,
+  saved: false,
+  error: null,
+};
+
+function renderApiKeySetup(props: ChatProps): TemplateResult {
+  if (!props.onSaveApiKey || apiKeySetup.saved) {
+    return html``;
+  }
+
+  const providerOptions = [
+    { id: "anthropic", label: "Anthropic (Claude)", placeholder: "sk-ant-..." },
+    { id: "openai", label: "OpenAI", placeholder: "sk-..." },
+    { id: "google", label: "Google AI", placeholder: "AI..." },
+    { id: "openrouter", label: "OpenRouter", placeholder: "sk-or-..." },
+  ];
+
+  const selected = providerOptions.find((p) => p.id === apiKeySetup.provider) ?? providerOptions[0];
+
+  return html`
+    <div style="
+      margin-top: 24px;
+      padding: 20px 24px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--card);
+      max-width: 460px;
+      width: 100%;
+    ">
+      <div style="font-size: 15px; font-weight: 650; color: var(--text-strong); margin-bottom: 4px;">
+        Connect an AI Provider
+      </div>
+      <div style="font-size: 13px; color: var(--muted); margin-bottom: 16px;">
+        Paste your API key to start chatting.
+      </div>
+      <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+        ${providerOptions.map(
+          (opt) => html`
+            <button
+              type="button"
+              style="
+                padding: 6px 12px;
+                border-radius: var(--radius-full);
+                border: 1px solid ${apiKeySetup.provider === opt.id ? "var(--accent)" : "var(--border)"};
+                background: ${apiKeySetup.provider === opt.id ? "var(--accent-subtle)" : "transparent"};
+                color: ${apiKeySetup.provider === opt.id ? "var(--accent)" : "var(--muted)"};
+                font-size: 12px;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.15s ease;
+              "
+              @click=${() => {
+                apiKeySetup.provider = opt.id;
+                apiKeySetup.error = null;
+                props.onRequestUpdate?.();
+              }}
+            >${opt.label}</button>
+          `,
+        )}
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <input
+          type="password"
+          placeholder=${selected.placeholder}
+          .value=${apiKeySetup.apiKey}
+          @input=${(e: Event) => {
+            apiKeySetup.apiKey = (e.target as HTMLInputElement).value;
+            apiKeySetup.error = null;
+          }}
+          style="
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 14px;
+            outline: none;
+          "
+        />
+        <button
+          type="button"
+          ?disabled=${!apiKeySetup.apiKey.trim() || apiKeySetup.saving}
+          style="
+            padding: 10px 20px;
+            border-radius: var(--radius-md);
+            border: none;
+            background: var(--accent);
+            color: var(--accent-foreground);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            opacity: ${!apiKeySetup.apiKey.trim() || apiKeySetup.saving ? "0.5" : "1"};
+            transition: opacity 0.15s ease;
+          "
+          @click=${async () => {
+            if (!apiKeySetup.apiKey.trim() || apiKeySetup.saving) return;
+            apiKeySetup.saving = true;
+            apiKeySetup.error = null;
+            props.onRequestUpdate?.();
+            try {
+              const ok = await props.onSaveApiKey!(apiKeySetup.provider, apiKeySetup.apiKey.trim());
+              if (ok) {
+                apiKeySetup.saved = true;
+                apiKeySetup.apiKey = "";
+              } else {
+                apiKeySetup.error = "Failed to save. Check your key and try again.";
+              }
+            } catch {
+              apiKeySetup.error = "Failed to save API key.";
+            }
+            apiKeySetup.saving = false;
+            props.onRequestUpdate?.();
+          }}
+        >${apiKeySetup.saving ? "Saving..." : "Save"}</button>
+      </div>
+      ${apiKeySetup.error
+        ? html`<div style="color: var(--danger); font-size: 12px; margin-top: 8px;">${apiKeySetup.error}</div>`
+        : nothing}
+    </div>
+  `;
+}
+
 function renderWelcomeState(props: ChatProps): TemplateResult {
   const name = props.assistantName || "Assistant";
   const avatar = resolveAgentAvatarUrl({
@@ -580,12 +715,13 @@ function renderWelcomeState(props: ChatProps): TemplateResult {
       ${
         avatar
           ? html`<img src=${avatar} alt=${name} style="width:56px; height:56px; border-radius:50%; object-fit:cover;" />`
-          : html`<div class="agent-chat__avatar agent-chat__avatar--logo"><img src=${logoUrl} alt="OpenClaw" /></div>`
+          : html`<div class="agent-chat__avatar agent-chat__avatar--logo"><img src=${logoUrl} alt="SimpleClaw" /></div>`
       }
       <h2>${name}</h2>
       <div class="agent-chat__badges">
         <span class="agent-chat__badge"><img src=${logoUrl} alt="" /> Ready to chat</span>
       </div>
+      ${renderApiKeySetup(props)}
       <p class="agent-chat__hint">
         Type a message below &middot; <kbd>/</kbd> for commands
       </p>

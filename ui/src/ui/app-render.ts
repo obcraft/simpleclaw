@@ -460,10 +460,10 @@ export function renderApp(state: AppViewState) {
                   navCollapsed
                     ? nothing
                     : html`
-                        <img class="sidebar-brand__logo" src="${agentLogoUrl(basePath)}" alt="OpenClaw" />
+                        <img class="sidebar-brand__logo" src="${agentLogoUrl(basePath)}" alt="SimpleClaw" />
                         <span class="sidebar-brand__copy">
                           <span class="sidebar-brand__eyebrow">${t("nav.control")}</span>
-                          <span class="sidebar-brand__title">OpenClaw</span>
+                          <span class="sidebar-brand__title">SimpleClaw</span>
                         </span>
                       `
                 }
@@ -544,7 +544,7 @@ export function renderApp(state: AppViewState) {
                 }
                 <a
                   class="nav-item nav-item--external sidebar-utility-link"
-                  href="https://docs.openclaw.ai"
+                  href="https://docs.simpleclaw.ai"
                   target=${EXTERNAL_LINK_TARGET}
                   rel=${buildExternalLinkRel()}
                   title="${t("common.docs")} (opens in new tab)"
@@ -1467,6 +1467,15 @@ export function renderApp(state: AppViewState) {
                 assistantName: state.assistantName,
                 assistantAvatar: state.assistantAvatar,
                 basePath: state.basePath ?? "",
+                onSaveApiKey: async (provider: string, apiKey: string) => {
+                  if (!state.client) return false;
+                  try {
+                    const result = await state.client.request("auth.saveApiKey", { provider, apiKey });
+                    return Boolean((result as Record<string, unknown>)?.ok);
+                  } catch {
+                    return false;
+                  }
+                },
               })}</div>`
             : nothing
         }
