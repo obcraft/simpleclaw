@@ -868,7 +868,7 @@
   flex-direction: column;
   gap: 2px;
   overflow: hidden;
-  padding-bottom: 0;
+  padding: 10px 16px 0;
 }
 
 .content--chat > * + * {

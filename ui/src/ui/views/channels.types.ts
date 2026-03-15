@@ -47,6 +47,9 @@ export type ChannelsProps = {
   onNostrProfileSave: () => void;
   onNostrProfileImport: () => void;
   onNostrProfileToggleAdvanced: () => void;
+  selectedChannelKey: string | null;
+  onOpenChannel: (key: string) => void;
+  onCloseChannel: () => void;
 };
 
 export type ChannelsChannelData = {

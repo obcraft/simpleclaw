@@ -26,6 +26,95 @@ import { renderTelegramCard } from "./channels.telegram.ts";
 import type { ChannelKey, ChannelsChannelData, ChannelsProps } from "./channels.types.ts";
 import { renderWhatsAppCard } from "./channels.whatsapp.ts";
 
+// ── Status derivation ────────────────────────────────────────────────────────
+
+type AppStatus = "connected" | "running" | "configured" | "error" | "inactive";
+
+function deriveAppStatus(
+  key: ChannelKey,
+  props: ChannelsProps,
+  data: ChannelsChannelData,
+): AppStatus {
+  const channels = props.snapshot?.channels as Record<string, unknown> | null;
+  const status = channels?.[key] as Record<string, unknown> | undefined;
+  const accounts = data.channelAccounts?.[key] ?? [];
+
+  const connected =
+    status?.connected === true || accounts.some((a) => a.connected === true);
+  const running =
+    status?.running === true || accounts.some((a) => a.running === true);
+  const configured =
+    status?.configured === true || accounts.some((a) => a.configured === true);
+  const hasError =
+    typeof (status as { lastError?: unknown } | undefined)?.lastError === "string" ||
+    accounts.some((a) => a.lastError);
+
+  if (hasError) return "error";
+  if (connected) return "connected";
+  if (running) return "running";
+  if (configured) return "configured";
+  return "inactive";
+}
+
+function statusLabel(s: AppStatus): string {
+  switch (s) {
+    case "connected":
+      return "Connected";
+    case "running":
+      return "Running";
+    case "configured":
+      return "Configured";
+    case "error":
+      return "Error";
+    default:
+      return "Not set up";
+  }
+}
+
+// ── Channel metadata ─────────────────────────────────────────────────────────
+
+const CHANNEL_DESCRIPTIONS: Record<string, string> = {
+  whatsapp: "Link WhatsApp Web and monitor connection health.",
+  telegram: "Bot status and channel configuration.",
+  discord: "Bot status and channel configuration.",
+  googlechat: "Chat API webhook status and channel configuration.",
+  slack: "Bot and OAuth status.",
+  signal: "Signal messenger connection.",
+  imessage: "iMessage integration via macOS.",
+  nostr: "Nostr protocol identity and relays.",
+};
+
+const CHANNEL_INITIALS: Record<string, string> = {
+  whatsapp: "WA",
+  telegram: "TG",
+  discord: "DC",
+  googlechat: "GC",
+  slack: "SL",
+  signal: "SI",
+  imessage: "iM",
+  nostr: "NS",
+};
+
+function resolveChannelMetaMap(
+  snapshot: ChannelsStatusSnapshot | null,
+): Record<string, ChannelUiMetaEntry> {
+  if (!snapshot?.channelMeta?.length) return {};
+  return Object.fromEntries(snapshot.channelMeta.map((entry) => [entry.id, entry]));
+}
+
+function resolveChannelLabel(snapshot: ChannelsStatusSnapshot | null, key: string): string {
+  const meta = resolveChannelMetaMap(snapshot)[key];
+  return meta?.label ?? snapshot?.channelLabels?.[key] ?? key;
+}
+
+function resolveChannelOrder(snapshot: ChannelsStatusSnapshot | null): ChannelKey[] {
+  if (snapshot?.channelMeta?.length) return snapshot.channelMeta.map((e) => e.id);
+  if (snapshot?.channelOrder?.length) return snapshot.channelOrder;
+  return ["whatsapp", "telegram", "discord", "googlechat", "slack", "signal", "imessage", "nostr"];
+}
+
+// ── Main export ───────────────────────────────────────────────────────────────
+
 export function renderChannels(props: ChannelsProps) {
   const channels = props.snapshot?.channels as Record<string, unknown> | null;
   const whatsapp = (channels?.whatsapp ?? undefined) as WhatsAppStatus | undefined;
@@ -36,6 +125,19 @@ export function renderChannels(props: ChannelsProps) {
   const signal = (channels?.signal ?? null) as SignalStatus | null;
   const imessage = (channels?.imessage ?? null) as IMessageStatus | null;
   const nostr = (channels?.nostr ?? null) as NostrStatus | null;
+
+  const allData: ChannelsChannelData = {
+    whatsapp,
+    telegram,
+    discord,
+    googlechat,
+    slack,
+    signal,
+    imessage,
+    nostr,
+    channelAccounts: props.snapshot?.channelAccounts ?? null,
+  };
+
   const channelOrder = resolveChannelOrder(props.snapshot);
   const orderedChannels = channelOrder
     .map((key, index) => ({
@@ -44,70 +146,235 @@ export function renderChannels(props: ChannelsProps) {
       order: index,
     }))
     .toSorted((a, b) => {
-      if (a.enabled !== b.enabled) {
-        return a.enabled ? -1 : 1;
-      }
+      if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
       return a.order - b.order;
     });
 
-  return html`
-    <section class="grid grid-cols-2">
-      ${orderedChannels.map((channel) =>
-        renderChannel(channel.key, props, {
-          whatsapp,
-          telegram,
-          discord,
-          googlechat,
-          slack,
-          signal,
-          imessage,
-          nostr,
-          channelAccounts: props.snapshot?.channelAccounts ?? null,
-        }),
-      )}
-    </section>
+  const selectedKey = props.selectedChannelKey;
 
-    <section class="card" style="margin-top: 18px;">
-      <div class="row" style="justify-content: space-between;">
-        <div>
-          <div class="card-title">Channel health</div>
-          <div class="card-sub">Channel status snapshots from the gateway.</div>
-        </div>
-        <div class="muted">${props.lastSuccessAt ? formatRelativeTimestamp(props.lastSuccessAt) : "n/a"}</div>
-      </div>
+  return html`
+    <div class="apps-page">
       ${
         props.lastError
-          ? html`<div class="callout danger" style="margin-top: 12px;">
-            ${props.lastError}
-          </div>`
+          ? html`<div class="callout danger" style="margin-bottom:16px;">${props.lastError}</div>`
           : nothing
       }
-      <pre class="code-block" style="margin-top: 12px;">
-${props.snapshot ? JSON.stringify(props.snapshot, null, 2) : "No snapshot yet."}
-      </pre>
-    </section>
+
+      <div class="apps-grid">
+        ${orderedChannels.map((ch) =>
+          renderAppCard(ch.key, props, allData),
+        )}
+      </div>
+
+      ${selectedKey ? renderChannelModal(selectedKey, props, allData) : nothing}
+    </div>
   `;
 }
 
-function resolveChannelOrder(snapshot: ChannelsStatusSnapshot | null): ChannelKey[] {
-  if (snapshot?.channelMeta?.length) {
-    return snapshot.channelMeta.map((entry) => entry.id);
-  }
-  if (snapshot?.channelOrder?.length) {
-    return snapshot.channelOrder;
-  }
-  return ["whatsapp", "telegram", "discord", "googlechat", "slack", "signal", "imessage", "nostr"];
+// ── App card (overview) ───────────────────────────────────────────────────────
+
+function renderAppCard(key: ChannelKey, props: ChannelsProps, data: ChannelsChannelData) {
+  const label = resolveChannelLabel(props.snapshot, key);
+  const description =
+    CHANNEL_DESCRIPTIONS[key] ?? props.snapshot?.channelLabels?.[key] ?? "Channel integration.";
+  const initials = CHANNEL_INITIALS[key] ?? label.slice(0, 2).toUpperCase();
+  const status = deriveAppStatus(key, props, data);
+  const accountCount = (data.channelAccounts?.[key] ?? []).length;
+  const isActive = status !== "inactive";
+  const btnLabel = isActive ? "Manage" : "Set up";
+
+  return html`
+    <div
+      class="app-card app-card--${status}"
+      @click=${() => props.onOpenChannel(key)}
+      role="button"
+      tabindex="0"
+      @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") props.onOpenChannel(key); }}
+    >
+      <div class="app-card__header">
+        <div class="app-card__avatar app-card__avatar--${key}">${initials}</div>
+        <span class="app-card__badge app-card__badge--${status}">${statusLabel(status)}</span>
+      </div>
+      <div class="app-card__name">${label}</div>
+      <div class="app-card__desc">${description}</div>
+      ${accountCount >= 2 ? html`<div class="app-card__accounts">${accountCount} accounts</div>` : nothing}
+      <div class="app-card__foot">
+        <span class="app-card__btn">${btnLabel} →</span>
+      </div>
+    </div>
+  `;
 }
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+
+function renderChannelModal(key: ChannelKey, props: ChannelsProps, data: ChannelsChannelData) {
+  const label = resolveChannelLabel(props.snapshot, key);
+  const description =
+    CHANNEL_DESCRIPTIONS[key] ?? props.snapshot?.channelLabels?.[key] ?? "Channel integration.";
+  const status = deriveAppStatus(key, props, data);
+  const initials = CHANNEL_INITIALS[key] ?? label.slice(0, 2).toUpperCase();
+
+  return html`
+    <div
+      class="channel-modal-backdrop"
+      @click=${() => props.onCloseChannel()}
+    >
+      <div
+        class="channel-modal"
+        @click=${(e: Event) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="${label}"
+      >
+        <!-- Header -->
+        <div class="channel-modal__header">
+          <div class="channel-modal__title-row">
+            <div class="app-card__avatar app-card__avatar--${key} app-card__avatar--lg">${initials}</div>
+            <div>
+              <div class="channel-modal__name">${label}</div>
+              <div class="channel-modal__desc">${description}</div>
+            </div>
+          </div>
+          <button
+            class="channel-modal__close"
+            @click=${() => props.onCloseChannel()}
+            aria-label="Close"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Status -->
+        <div class="channel-modal__section">
+          <div class="channel-modal__section-label">Status</div>
+          ${renderModalStatus(key, props, data, status)}
+        </div>
+
+        <!-- Channel-specific actions (WhatsApp) -->
+        ${key === "whatsapp" ? renderModalWhatsAppActions(props, data.whatsapp) : nothing}
+
+        <!-- Configuration -->
+        <div class="channel-modal__section">
+          <div class="channel-modal__section-label">Configuration</div>
+          ${renderChannelConfigSection({ channelId: key, props })}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderModalStatus(
+  key: ChannelKey,
+  props: ChannelsProps,
+  data: ChannelsChannelData,
+  status: AppStatus,
+) {
+  const channels = props.snapshot?.channels as Record<string, unknown> | null;
+  const ch = channels?.[key] as Record<string, unknown> | undefined;
+  const accounts = data.channelAccounts?.[key] ?? [];
+  const lastError = typeof (ch as { lastError?: unknown } | undefined)?.lastError === "string"
+    ? (ch as { lastError: string }).lastError
+    : null;
+
+  // WhatsApp has its own specific fields
+  if (key === "whatsapp" && data.whatsapp) {
+    const wa = data.whatsapp;
+    return html`
+      <div class="modal-status-grid">
+        ${renderStatusRow("Status", html`<span class="app-card__badge app-card__badge--${status}">${statusLabel(status)}</span>`)}
+        ${renderStatusRow("Configured", wa.configured ? "Yes" : "No")}
+        ${renderStatusRow("Linked", wa.linked ? "Yes" : "No")}
+        ${renderStatusRow("Running", wa.running ? "Yes" : "No")}
+        ${renderStatusRow("Connected", wa.connected ? "Yes" : "No")}
+        ${wa.lastConnectedAt ? renderStatusRow("Last connect", formatRelativeTimestamp(wa.lastConnectedAt)) : nothing}
+        ${wa.lastMessageAt ? renderStatusRow("Last message", formatRelativeTimestamp(wa.lastMessageAt)) : nothing}
+        ${lastError ? renderStatusRow("Error", html`<span style="color:var(--danger);font-size:12px;">${lastError}</span>`) : nothing}
+      </div>
+      ${props.whatsappQrDataUrl ? html`<div class="qr-wrap" style="margin-top:16px;"><img src=${props.whatsappQrDataUrl} alt="WhatsApp QR" /></div>` : nothing}
+      ${props.whatsappMessage ? html`<div class="callout" style="margin-top:12px;">${props.whatsappMessage}</div>` : nothing}
+    `;
+  }
+
+  // Accounts-based channels
+  if (accounts.length > 0) {
+    return html`
+      <div class="modal-accounts">
+        ${accounts.map((a) => renderModalAccount(a))}
+      </div>
+    `;
+  }
+
+  // Generic single-channel status
+  const configured = typeof ch?.configured === "boolean" ? ch.configured : null;
+  const running = typeof ch?.running === "boolean" ? ch.running : null;
+  const connected = typeof ch?.connected === "boolean" ? ch.connected : null;
+
+  return html`
+    <div class="modal-status-grid">
+      ${renderStatusRow("Status", html`<span class="app-card__badge app-card__badge--${status}">${statusLabel(status)}</span>`)}
+      ${configured !== null ? renderStatusRow("Configured", configured ? "Yes" : "No") : nothing}
+      ${running !== null ? renderStatusRow("Running", running ? "Yes" : "No") : nothing}
+      ${connected !== null ? renderStatusRow("Connected", connected ? "Yes" : "No") : nothing}
+      ${lastError ? renderStatusRow("Error", html`<span style="color:var(--danger);font-size:12px;">${lastError}</span>`) : nothing}
+    </div>
+  `;
+}
+
+function renderStatusRow(label: string, value: unknown) {
+  return html`
+    <div class="modal-status-row">
+      <span class="modal-status-row__label">${label}</span>
+      <span class="modal-status-row__value">${value}</span>
+    </div>
+  `;
+}
+
+function renderModalAccount(account: ChannelAccountSnapshot) {
+  const running = account.running ? "Yes" : account.lastInboundAt ? "Active" : "No";
+  const connected = account.connected === true ? "Yes" : account.connected === false ? "No" : "n/a";
+  return html`
+    <div class="modal-account">
+      <div class="modal-account__head">
+        <span class="modal-account__name">${account.name ?? account.accountId}</span>
+        ${account.accountId !== account.name ? html`<span class="modal-account__id">${account.accountId}</span>` : nothing}
+      </div>
+      <div class="modal-status-grid modal-status-grid--sm">
+        ${renderStatusRow("Running", running)}
+        ${renderStatusRow("Configured", account.configured ? "Yes" : "No")}
+        ${renderStatusRow("Connected", connected)}
+        ${account.lastInboundAt ? renderStatusRow("Last inbound", formatRelativeTimestamp(account.lastInboundAt)) : nothing}
+      </div>
+      ${account.lastError ? html`<div class="modal-account__error">${account.lastError}</div>` : nothing}
+    </div>
+  `;
+}
+
+function renderModalWhatsAppActions(props: ChannelsProps, _wa: WhatsAppStatus | undefined) {
+  return html`
+    <div class="channel-modal__section">
+      <div class="channel-modal__section-label">Actions</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;">
+        <button class="btn primary" ?disabled=${props.whatsappBusy} @click=${() => props.onWhatsAppStart(false)}>
+          ${props.whatsappBusy ? "Working…" : "Show QR"}
+        </button>
+        <button class="btn" ?disabled=${props.whatsappBusy} @click=${() => props.onWhatsAppStart(true)}>Relink</button>
+        <button class="btn" ?disabled=${props.whatsappBusy} @click=${() => props.onWhatsAppWait()}>Wait for scan</button>
+        <button class="btn danger" ?disabled=${props.whatsappBusy} @click=${() => props.onWhatsAppLogout()}>Logout</button>
+        <button class="btn" @click=${() => props.onRefresh(true)}>Refresh</button>
+      </div>
+    </div>
+  `;
+}
+
+// ── Unused legacy exports kept for backward compat ────────────────────────────
 
 function renderChannel(key: ChannelKey, props: ChannelsProps, data: ChannelsChannelData) {
   const accountCountLabel = renderChannelAccountCount(key, data.channelAccounts);
   switch (key) {
     case "whatsapp":
-      return renderWhatsAppCard({
-        props,
-        whatsapp: data.whatsapp,
-        accountCountLabel,
-      });
+      return renderWhatsAppCard({ props, whatsapp: data.whatsapp, accountCountLabel });
     case "telegram":
       return renderTelegramCard({
         props,
@@ -116,35 +383,15 @@ function renderChannel(key: ChannelKey, props: ChannelsProps, data: ChannelsChan
         accountCountLabel,
       });
     case "discord":
-      return renderDiscordCard({
-        props,
-        discord: data.discord,
-        accountCountLabel,
-      });
+      return renderDiscordCard({ props, discord: data.discord, accountCountLabel });
     case "googlechat":
-      return renderGoogleChatCard({
-        props,
-        googleChat: data.googlechat,
-        accountCountLabel,
-      });
+      return renderGoogleChatCard({ props, googleChat: data.googlechat, accountCountLabel });
     case "slack":
-      return renderSlackCard({
-        props,
-        slack: data.slack,
-        accountCountLabel,
-      });
+      return renderSlackCard({ props, slack: data.slack, accountCountLabel });
     case "signal":
-      return renderSignalCard({
-        props,
-        signal: data.signal,
-        accountCountLabel,
-      });
+      return renderSignalCard({ props, signal: data.signal, accountCountLabel });
     case "imessage":
-      return renderIMessageCard({
-        props,
-        imessage: data.imessage,
-        accountCountLabel,
-      });
+      return renderIMessageCard({ props, imessage: data.imessage, accountCountLabel });
     case "nostr": {
       const nostrAccounts = data.channelAccounts?.nostr ?? [];
       const primaryAccount = nostrAccounts[0];
@@ -173,153 +420,9 @@ function renderChannel(key: ChannelKey, props: ChannelsProps, data: ChannelsChan
       });
     }
     default:
-      return renderGenericChannelCard(key, props, data.channelAccounts ?? {});
+      return nothing;
   }
 }
 
-function renderGenericChannelCard(
-  key: ChannelKey,
-  props: ChannelsProps,
-  channelAccounts: Record<string, ChannelAccountSnapshot[]>,
-) {
-  const label = resolveChannelLabel(props.snapshot, key);
-  const status = props.snapshot?.channels?.[key] as Record<string, unknown> | undefined;
-  const configured = typeof status?.configured === "boolean" ? status.configured : undefined;
-  const running = typeof status?.running === "boolean" ? status.running : undefined;
-  const connected = typeof status?.connected === "boolean" ? status.connected : undefined;
-  const lastError = typeof status?.lastError === "string" ? status.lastError : undefined;
-  const accounts = channelAccounts[key] ?? [];
-  const accountCountLabel = renderChannelAccountCount(key, channelAccounts);
-
-  return html`
-    <div class="card">
-      <div class="card-title">${label}</div>
-      <div class="card-sub">Channel status and configuration.</div>
-      ${accountCountLabel}
-
-      ${
-        accounts.length > 0
-          ? html`
-            <div class="account-card-list">
-              ${accounts.map((account) => renderGenericAccount(account))}
-            </div>
-          `
-          : html`
-            <div class="status-list" style="margin-top: 16px;">
-              <div>
-                <span class="label">Configured</span>
-                <span>${configured == null ? "n/a" : configured ? "Yes" : "No"}</span>
-              </div>
-              <div>
-                <span class="label">Running</span>
-                <span>${running == null ? "n/a" : running ? "Yes" : "No"}</span>
-              </div>
-              <div>
-                <span class="label">Connected</span>
-                <span>${connected == null ? "n/a" : connected ? "Yes" : "No"}</span>
-              </div>
-            </div>
-          `
-      }
-
-      ${
-        lastError
-          ? html`<div class="callout danger" style="margin-top: 12px;">
-            ${lastError}
-          </div>`
-          : nothing
-      }
-
-      ${renderChannelConfigSection({ channelId: key, props })}
-    </div>
-  `;
-}
-
-function resolveChannelMetaMap(
-  snapshot: ChannelsStatusSnapshot | null,
-): Record<string, ChannelUiMetaEntry> {
-  if (!snapshot?.channelMeta?.length) {
-    return {};
-  }
-  return Object.fromEntries(snapshot.channelMeta.map((entry) => [entry.id, entry]));
-}
-
-function resolveChannelLabel(snapshot: ChannelsStatusSnapshot | null, key: string): string {
-  const meta = resolveChannelMetaMap(snapshot)[key];
-  return meta?.label ?? snapshot?.channelLabels?.[key] ?? key;
-}
-
-const RECENT_ACTIVITY_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
-
-function hasRecentActivity(account: ChannelAccountSnapshot): boolean {
-  if (!account.lastInboundAt) {
-    return false;
-  }
-  return Date.now() - account.lastInboundAt < RECENT_ACTIVITY_THRESHOLD_MS;
-}
-
-function deriveRunningStatus(account: ChannelAccountSnapshot): "Yes" | "No" | "Active" {
-  if (account.running) {
-    return "Yes";
-  }
-  // If we have recent inbound activity, the channel is effectively running
-  if (hasRecentActivity(account)) {
-    return "Active";
-  }
-  return "No";
-}
-
-function deriveConnectedStatus(account: ChannelAccountSnapshot): "Yes" | "No" | "Active" | "n/a" {
-  if (account.connected === true) {
-    return "Yes";
-  }
-  if (account.connected === false) {
-    return "No";
-  }
-  // If connected is null/undefined but we have recent activity, show as active
-  if (hasRecentActivity(account)) {
-    return "Active";
-  }
-  return "n/a";
-}
-
-function renderGenericAccount(account: ChannelAccountSnapshot) {
-  const runningStatus = deriveRunningStatus(account);
-  const connectedStatus = deriveConnectedStatus(account);
-
-  return html`
-    <div class="account-card">
-      <div class="account-card-header">
-        <div class="account-card-title">${account.name || account.accountId}</div>
-        <div class="account-card-id">${account.accountId}</div>
-      </div>
-      <div class="status-list account-card-status">
-        <div>
-          <span class="label">Running</span>
-          <span>${runningStatus}</span>
-        </div>
-        <div>
-          <span class="label">Configured</span>
-          <span>${account.configured ? "Yes" : "No"}</span>
-        </div>
-        <div>
-          <span class="label">Connected</span>
-          <span>${connectedStatus}</span>
-        </div>
-        <div>
-          <span class="label">Last inbound</span>
-          <span>${account.lastInboundAt ? formatRelativeTimestamp(account.lastInboundAt) : "n/a"}</span>
-        </div>
-        ${
-          account.lastError
-            ? html`
-              <div class="account-card-error">
-                ${account.lastError}
-              </div>
-            `
-            : nothing
-        }
-      </div>
-    </div>
-  `;
-}
+// suppress unused warning
+void renderChannel;

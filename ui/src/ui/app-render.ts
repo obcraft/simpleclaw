@@ -718,6 +718,9 @@ export function renderApp(state: AppViewState) {
                   onNostrProfileSave: () => state.handleNostrProfileSave(),
                   onNostrProfileImport: () => state.handleNostrProfileImport(),
                   onNostrProfileToggleAdvanced: () => state.handleNostrProfileToggleAdvanced(),
+                  selectedChannelKey: state.channelsModalKey,
+                  onOpenChannel: (key) => { state.channelsModalKey = key; },
+                  onCloseChannel: () => { state.channelsModalKey = null; },
                 }),
               )
             : nothing
