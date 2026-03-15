@@ -8,7 +8,7 @@ export const TAB_GROUPS = [
     tabs: ["overview", "channels"],
     advanced: false,
   },
-  { label: "settings", tabs: ["config", "appearance"], advanced: false },
+  { label: "settings", tabs: ["settings", "appearance"], advanced: false },
   {
     label: "advanced",
     tabs: [
@@ -35,6 +35,7 @@ export type Tab =
   | "skills"
   | "nodes"
   | "chat"
+  | "settings"
   | "config"
   | "communications"
   | "appearance"
@@ -55,6 +56,7 @@ const TAB_PATHS: Record<Tab, string> = {
   skills: "/skills",
   nodes: "/nodes",
   chat: "/chat",
+  settings: "/settings",
   config: "/config",
   communications: "/communications",
   appearance: "/appearance",
@@ -168,8 +170,10 @@ export function iconForTab(tab: Tab): IconName {
       return "zap";
     case "nodes":
       return "monitor";
-    case "config":
+    case "settings":
       return "settings";
+    case "config":
+      return "fileText";
     case "communications":
       return "send";
     case "appearance":

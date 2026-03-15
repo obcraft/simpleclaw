@@ -91,6 +91,7 @@ import {
 import { renderChat } from "./views/chat.ts";
 import { renderCommandPalette } from "./views/command-palette.ts";
 import { renderConfig } from "./views/config.ts";
+import { renderSettings } from "./views/settings.ts";
 import { renderExecApprovalPrompt } from "./views/exec-approval.ts";
 import { renderGatewayUrlConfirmation } from "./views/gateway-url-confirmation.ts";
 import { renderLoginGate } from "./views/login-gate.ts";
@@ -135,6 +136,19 @@ function lazyRender<M>(getter: () => M | null, render: (mod: M) => unknown) {
 }
 
 const UPDATE_BANNER_DISMISS_KEY = "openclaw:control-ui:update-banner-dismissed:v1";
+
+function isAuthError(error: string | null): boolean {
+  if (!error) return false;
+  const lower = error.toLowerCase();
+  return (
+    lower.includes("401") ||
+    lower.includes("authentication_error") ||
+    lower.includes("invalid bearer") ||
+    lower.includes("invalid api key") ||
+    lower.includes("unauthorized") ||
+    (lower.includes("auth") && lower.includes("error"))
+  );
+}
 const CRON_THINKING_SUGGESTIONS = ["off", "minimal", "low", "medium", "high"];
 const CRON_TIMEZONE_SUGGESTIONS = [
   "UTC",
@@ -385,7 +399,48 @@ export function renderApp(state: AppViewState) {
       ? rawDeliveryToSuggestions.filter((value) => isHttpUrl(value))
       : rawDeliveryToSuggestions;
 
+  const showAuthModal = isAuthError(state.lastError);
+
   return html`
+    ${
+      showAuthModal
+        ? html`
+          <div
+            class="auth-error-backdrop"
+            @click=${() => { state.lastError = null; }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="API Key Error"
+          >
+            <div class="auth-error-modal" @click=${(e: Event) => e.stopPropagation()}>
+              <div class="auth-error-modal__icon-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                  <line x1="12" y1="9" x2="12" y2="13"/>
+                  <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+              </div>
+              <h2 class="auth-error-modal__title">API Key Invalid</h2>
+              <p class="auth-error-modal__desc">
+                Your AI provider API key is invalid or has expired.<br>
+                Go to <strong>Settings → Configuration</strong> and update your API key to continue.
+              </p>
+              <div class="auth-error-modal__error">${state.lastError}</div>
+              <div class="auth-error-modal__actions">
+                <button
+                  class="btn primary"
+                  @click=${() => { state.setTab("config" as import("./navigation.ts").Tab); state.lastError = null; }}
+                >Open Settings</button>
+                <button
+                  class="btn"
+                  @click=${() => { state.lastError = null; }}
+                >Dismiss</button>
+              </div>
+            </div>
+          </div>
+        `
+        : nothing
+    }
     ${renderCommandPalette({
       open: state.paletteOpen,
       query: state.paletteQuery,
@@ -1480,6 +1535,28 @@ export function renderApp(state: AppViewState) {
                   }
                 },
               })}</div>`
+            : nothing
+        }
+
+        ${
+          state.tab === "settings"
+            ? renderSettings({
+                connected: state.connected,
+                configLoading: state.configLoading,
+                configSaving: state.configSaving,
+                configForm:
+                  state.configForm ??
+                  (state.configSnapshot?.config as Record<string, unknown> | null),
+                theme: state.theme,
+                themeMode: state.themeMode,
+                settings: state.settings,
+                onConfigPatch: (path, value) => updateConfigFormValue(state, path, value),
+                onConfigSave: () => saveConfig(state),
+                setTheme: (t, ctx) => state.setTheme(t, ctx),
+                setThemeMode: (m, ctx) => state.setThemeMode(m, ctx),
+                onSettingsChange: (next) => state.applySettings(next),
+                onNavigate: (tab) => state.setTab(tab as import("./navigation.ts").Tab),
+              })
             : nothing
         }
 

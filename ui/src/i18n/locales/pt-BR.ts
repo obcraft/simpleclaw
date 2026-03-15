@@ -17,7 +17,6 @@ export const pt_BR: TranslationMap = {
     search: "Pesquisar",
   },
   nav: {
-    chat: "Chat",
     control: "Controle",
     agent: "Agente",
     settings: "Configurações",
@@ -35,6 +34,7 @@ export const pt_BR: TranslationMap = {
     cron: "Tarefas Cron",
     skills: "Habilidades",
     nodes: "Nós",
+    settings: "Configurações",
     chat: "Chat",
     config: "Config",
     communications: "Comunicações",
@@ -55,6 +55,7 @@ export const pt_BR: TranslationMap = {
     cron: "Despertares e execuções.",
     skills: "Habilidades e chaves API.",
     nodes: "Dispositivos e comandos.",
+    settings: "Chaves API, aparência e configurações avançadas.",
     chat: "Chat do gateway para intervenções rápidas.",
     config: "Editar openclaw.json.",
     communications: "Configurações de canais, mensagens e áudio.",

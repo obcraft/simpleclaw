@@ -16,7 +16,6 @@ export const de: TranslationMap = {
     resources: "Ressourcen",
   },
   nav: {
-    chat: "Chat",
     control: "Steuerung",
     agent: "Agent",
     settings: "Einstellungen",
@@ -33,6 +32,7 @@ export const de: TranslationMap = {
     cron: "Cron-Aufgaben",
     skills: "Fähigkeiten",
     nodes: "Geräte",
+    settings: "Einstellungen",
     chat: "Chat",
     config: "Konfiguration",
     debug: "Debug",
@@ -49,6 +49,7 @@ export const de: TranslationMap = {
     skills: "Skill-Verfügbarkeit und API-Schlüsselinjektion verwalten.",
     nodes: "Gekoppelte Geräte, Fähigkeiten und Befehlsfreigabe.",
     chat: "Direkte Gateway-Chat-Sitzung für schnelle Eingriffe.",
+    settings: "API-Schlüssel, Erscheinungsbild und erweiterte Einstellungen.",
     config: "~/.openclaw/openclaw.json sicher bearbeiten.",
     debug: "Gateway-Snapshots, Ereignisse und manuelle RPC-Aufrufe.",
     logs: "Live-Verfolgung der Gateway-Protokolldateien.",
