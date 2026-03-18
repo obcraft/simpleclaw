@@ -473,39 +473,6 @@ export function renderApp(state: AppViewState) {
           state.navDrawerOpen = false;
         }}
       ></button>
-      <header class="topbar">
-        <div class="topnav-shell">
-          <button
-            type="button"
-            class="topbar-nav-toggle"
-            @click=${() => {
-              state.navDrawerOpen = !navDrawerOpen;
-            }}
-            title="${navDrawerOpen ? t("nav.collapse") : t("nav.expand")}"
-            aria-label="${navDrawerOpen ? t("nav.collapse") : t("nav.expand")}"
-            aria-expanded=${navDrawerOpen}
-          >
-            <span class="nav-collapse-toggle__icon" aria-hidden="true">${icons.menu}</span>
-          </button>
-          <div class="topnav-shell__content">
-            <dashboard-header .tab=${state.tab}></dashboard-header>
-          </div>
-          <div class="topnav-shell__actions">
-            <button
-              class="topbar-search"
-              @click=${() => {
-                state.paletteOpen = !state.paletteOpen;
-              }}
-              title="Search or jump to… (⌘K)"
-              aria-label="Open command palette"
-            >
-              <span class="topbar-search__label">${t("common.search")}</span>
-              <kbd class="topbar-search__kbd">⌘K</kbd>
-            </button>
-            <div class="topbar-status">${renderTopbarThemeModeToggle(state)}</div>
-          </div>
-        </div>
-      </header>
       <div class="shell-nav">
         <aside class="sidebar ${navCollapsed ? "sidebar--collapsed" : ""}">
           <div class="sidebar-shell">
@@ -515,7 +482,6 @@ export function renderApp(state: AppViewState) {
                   navCollapsed
                     ? nothing
                     : html`
-                        <img class="sidebar-brand__logo" src="${agentLogoUrl(basePath)}" alt="SimpleClaw" />
                         <span class="sidebar-brand__copy">
                           <span class="sidebar-brand__eyebrow">${t("nav.control")}</span>
                           <span class="sidebar-brand__title">SimpleClaw</span>
@@ -634,6 +600,7 @@ export function renderApp(state: AppViewState) {
                       `
                     : nothing;
                 })()}
+                ${!navCollapsed ? renderTopbarThemeModeToggle(state) : nothing}
               </div>
             </div>
           </div>
@@ -668,20 +635,15 @@ export function renderApp(state: AppViewState) {
             : nothing
         }
         ${
-          state.tab === "config"
+          state.tab === "config" || isChat
             ? nothing
             : html`<section class="content-header">
               <div>
-                ${
-                  isChat
-                    ? html`<div class="chat-topbar-row">${renderChatListToggle(state)} <span class="page-title">${state.assistantName || "Chat"}</span></div>`
-                    : html`<div class="page-title">${titleForTab(state.tab)}</div>`
-                }
-                ${isChat ? nothing : html`<div class="page-sub">${subtitleForTab(state.tab)}</div>`}
+                <div class="page-title">${titleForTab(state.tab)}</div>
+                <div class="page-sub">${subtitleForTab(state.tab)}</div>
               </div>
               <div class="page-meta">
                 ${state.lastError ? html`<div class="pill danger">${state.lastError}</div>` : nothing}
-                ${isChat ? renderChatControls(state) : nothing}
               </div>
             </section>`
         }

@@ -601,8 +601,8 @@ export function renderNode(params: {
     return renderNumberInput(params);
   }
 
-  // String
-  if (type === "string") {
+  // String or unknown type — default to text input
+  if (type === "string" || !type) {
     return renderTextInput({ ...params, inputType: "text" });
   }
 

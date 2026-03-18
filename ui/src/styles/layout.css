@@ -5,7 +5,7 @@
 .shell {
   --shell-pad: 16px;
   --shell-gap: 16px;
-  --shell-nav-width: 258px;
+  --shell-nav-width: 210px;
   --shell-nav-rail-width: 78px;
   --shell-topbar-height: 52px;
   --shell-focus-duration: 200ms;
@@ -13,9 +13,8 @@
   height: 100vh;
   display: grid;
   grid-template-columns: var(--shell-nav-width) minmax(0, 1fr);
-  grid-template-rows: var(--shell-topbar-height) 1fr;
+  grid-template-rows: 1fr;
   grid-template-areas:
-    "nav topbar"
     "nav content";
   gap: 0;
   animation: dashboard-enter 0.3s var(--ease-out);
@@ -79,18 +78,7 @@
    =========================================== */
 
 .topbar {
-  grid-area: topbar;
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  padding: 0 28px;
-  min-height: 62px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 74%, transparent);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  backdrop-filter: blur(12px) saturate(1.6);
-  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  display: none;
 }
 
 .topnav-shell {
@@ -251,13 +239,18 @@
 }
 
 .topbar-theme-mode {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 2px;
   padding: 3px;
-  border: 1px solid color-mix(in srgb, var(--border) 84%, transparent);
-  border-radius: 999px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   background: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
+  width: 100%;
+}
+
+.topbar-theme-mode__btn {
+  flex: 1;
 }
 
 .topbar-theme-mode__btn {
@@ -313,7 +306,7 @@
   display: flex;
   min-height: 100%;
   overflow: hidden;
-  border-right: 1px solid color-mix(in srgb, var(--border) 74%, transparent);
+  border-right: 1px solid var(--border);
   transition: width var(--shell-focus-duration) var(--shell-focus-ease);
 }
 
@@ -340,7 +333,7 @@
   flex-direction: column;
   min-height: 0;
   flex: 1;
-  padding: 14px 10px 12px;
+  padding: 10px 8px 8px;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -362,9 +355,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   min-height: 0;
-  padding: 0 8px 18px;
+  padding: 0 4px 10px;
 }
 
 .sidebar-shell__body {
@@ -374,8 +367,8 @@
 }
 
 .sidebar-shell__footer {
-  padding: 12px 8px 0;
-  border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  padding: 8px 4px 0;
+  border-top: 1px solid var(--border);
 }
 
 .sidebar-brand {
@@ -386,17 +379,16 @@
 }
 
 .sidebar-brand__logo {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
-  border-radius: 10px;
-  box-shadow: 0 8px 18px color-mix(in srgb, black 12%, transparent);
+  border-radius: 6px;
 }
 
 .sidebar-brand__copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
@@ -410,10 +402,10 @@
 }
 
 .sidebar-brand__title {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.1;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   color: var(--text-strong);
   white-space: nowrap;
   overflow: hidden;
@@ -478,8 +470,8 @@
 
 .nav-section {
   display: grid;
-  gap: 6px;
-  margin-bottom: 16px;
+  gap: 2px;
+  margin-bottom: 8px;
 }
 
 .nav-section:last-child {
@@ -501,8 +493,8 @@
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 0 10px;
-  min-height: 28px;
+  padding: 0 8px;
+  min-height: 22px;
   background: transparent;
   border: none;
   border-radius: 10px;
@@ -553,10 +545,10 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 9px;
-  border-radius: 10px;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
@@ -592,8 +584,8 @@
 }
 
 .nav-item__text {
-  font-size: 13.5px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -612,7 +604,7 @@
 .nav-item--active {
   color: var(--accent);
   background: var(--accent-subtle);
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .nav-item.active .nav-item__icon,
